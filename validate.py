@@ -11,6 +11,17 @@ import argparse, json, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARSE_TIMEOUT = 2.0
 
+FLAG_ARG_MAP = {
+    "tar": {"-C", "-f", "-T"}, "cp": {"-t"}, "mv": {"-t"},
+    "ssh": {"-i", "-p", "-L"}, "scp": {"-i", "-P"}, "git": {"-C"},
+    "docker": {"-v", "-p", "--name"},
+    "find": {"-name", "-type", "-exec"},
+    "sed": {"-e", "-i"}, "awk": {"-F", "-v"},
+    "xargs": {"-I", "-n"}, "curl": {"-o", "-H", "-d"},
+    "kubectl": {"-n", "-f"}, "npm": {"-w"},
+}
+TRAILING_CONT = ("&&", "||", "|", "\\", ",", "`")
+
 
 def read_command():
     try:
@@ -37,6 +48,38 @@ def bash_syntax_error(command):
     return None
 
 
+def heuristic_warning(command, shell):
+    stripped = command.rstrip()
+    for tok in TRAILING_CONT:
+        if stripped.endswith(tok):
+            return "line ends with `%s` - incomplete command?" % tok
+    if shell == "bash":
+        import shlex
+        try:
+            toks = shlex.split(command)
+        except Exception:
+            toks = command.split()
+        if toks:
+            flags = FLAG_ARG_MAP.get(os.path.basename(toks[0]), set())
+            for i, t in enumerate(toks):
+                if t in flags and (i == len(toks) - 1 or toks[i + 1].startswith("-")):
+                    return "`%s` flag for `%s` has no argument" % (t, toks[0])
+    else:
+        toks = command.split()
+        if toks:
+            last = toks[-1]
+            if len(last) > 1 and last[0] == "-" and last[1:].replace("-", "").isalpha():
+                return "`%s` parameter has no value (dangling)" % last
+    return None
+
+
+def emit_warn(finding):
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "additionalContext": "line-check: %s" % finding,
+    }}))
+
+
 def emit_deny(reason):
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse",
@@ -54,9 +97,16 @@ def main():
     command = read_command()
     if not command or not command.strip():
         return 0
-    err = bash_syntax_error(command) if args.shell == "bash" else None
+    if args.shell == "bash":
+        err = bash_syntax_error(command)
+    else:
+        err = None
     if err:
         emit_deny(err)
+        return 0
+    finding = heuristic_warning(command, args.shell)
+    if finding:
+        emit_warn(finding)
     return 0
 
 

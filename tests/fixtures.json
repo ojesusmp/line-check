@@ -5,5 +5,7 @@
   {"id": "bash_sed_subst", "shell": "bash", "command": "sed 's/a/b/' f", "expect": "SILENT"},
   {"id": "bash_plain_ls", "shell": "bash", "command": "ls -la", "expect": "SILENT"},
   {"id": "bash_trailing_pipe", "shell": "bash", "command": "grep foo |", "expect": "BLOCK"},
-  {"id": "bash_heredoc_indented_eof", "shell": "bash", "command": "cat <<EOF\nk: v\n  EOF\n", "expect": "BLOCK"}
+  {"id": "bash_heredoc_indented_eof", "shell": "bash", "command": "cat <<EOF\nk: v\n  EOF\n", "expect": "BLOCK"},
+  {"id": "bash_tar_dangling_C", "shell": "bash", "command": "tar -xzf a.tgz -C", "expect": "WARN"},
+  {"id": "bash_find_dangling_name", "shell": "bash", "command": "find . -name", "expect": "WARN"}
 ]
