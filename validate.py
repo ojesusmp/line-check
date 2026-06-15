@@ -32,6 +32,8 @@ def bash_syntax_error(command):
         return False
     if proc.returncode != 0:
         return (proc.stderr or "bash: syntax error").strip().splitlines()[-1]
+    if "delimited by end-of-file" in (proc.stderr or ""):
+        return "unterminated heredoc (missing closing delimiter)"
     return None
 
 
