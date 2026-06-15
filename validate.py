@@ -48,6 +48,28 @@ def bash_syntax_error(command):
     return None
 
 
+def powershell_syntax_error(command):
+    """str = parse error; None = clean; False = no PowerShell available."""
+    exe = shutil.which("pwsh") or shutil.which("powershell")
+    if not exe:
+        return False
+    fd, path = tempfile.mkstemp(suffix=".lc.txt")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(command)
+        try:
+            proc = subprocess.run(
+                [exe, "-NoProfile", "-File", os.path.join(HERE, "validate.ps1"), path],
+                text=True, capture_output=True, timeout=PARSE_TIMEOUT)
+        except Exception:
+            return False
+    finally:
+        os.unlink(path)
+    if proc.returncode == 2:
+        return (proc.stdout or proc.stderr or "PowerShell: parse error").strip().splitlines()[-1]
+    return None
+
+
 def heuristic_warning(command, shell):
     stripped = command.rstrip()
     for tok in TRAILING_CONT:
@@ -100,7 +122,7 @@ def main():
     if args.shell == "bash":
         err = bash_syntax_error(command)
     else:
-        err = None
+        err = powershell_syntax_error(command)
     if err:
         emit_deny(err)
         return 0
