@@ -43,5 +43,18 @@ def _make(fx):
 for _i, _fx in enumerate(FIXTURES):
     setattr(FixtureTests, "test_%02d_%s" % (_i, _fx["id"]), _make(_fx))
 
+class SafetyTest(unittest.TestCase):
+    def test_validator_never_executes_command(self):
+        if not HAS_BASH:
+            self.skipTest("no bash")
+        sentinel = os.path.join(HERE, "SHOULD_NOT_EXIST")
+        if os.path.exists(sentinel):
+            os.remove(sentinel)
+        # Valid syntax: bash -n parses it but must NOT run `touch`.
+        classify("touch %s; echo done" % sentinel.replace("\\", "/"), "bash")
+        self.assertFalse(os.path.exists(sentinel),
+                         "validator executed the command (sentinel was created)")
+
+
 if __name__ == "__main__":
     unittest.main()
