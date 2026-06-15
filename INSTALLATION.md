@@ -73,7 +73,16 @@ Open `~/.claude/settings.json` and add (or merge into) the `"hooks"` block:
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import json; print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','additionalContext':'[LINE-CHECK PRE-FLIGHT] Before sending this Bash command, run the 6-item Pilot Checklist from the line-check skill (quotes paired, brackets paired, heredocs closed, no accidental trailing continuation, flag-args filled, right shell). See ~/.claude/skills/line-check/SKILL.md section: The Pilot Pre-Send Checklist. If any item fails, fix the command BEFORE sending. Silent on clean.'}}))\""
+            "command": "python \"$HOME/.claude/skills/line-check/validate.py\" --shell bash"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$HOME/.claude/skills/line-check/validate.py\" --shell powershell"
           }
         ]
       }
@@ -81,6 +90,10 @@ Open `~/.claude/settings.json` and add (or merge into) the `"hooks"` block:
   }
 }
 ```
+
+> **Note:** The `PostToolUse: Write|Edit|MultiEdit` reminder entry is unchanged from v1.0.
+>
+> **Live deny-mechanism check deferred to human:** Task 7 Step 2 requires triggering a real Claude Code hook session to verify the `permissionDecision: "deny"` schema is accepted by the installed CC version. This automated implementation cannot perform that live test. To verify: wire the hook above locally, then attempt a known-broken command (`ssh x "open`) in a scratch session and confirm the call is blocked with a `line-check blocked:` reason. If it is NOT blocked, switch `validate.py`'s `emit_deny` to the exit-2 fallback (print the reason to stderr, `sys.exit(2)`) and re-verify.
 
 > **If you already have a `"hooks"` block** (e.g. for `SessionStart`), merge — do not replace. Add `PostToolUse` and `PreToolUse` keys alongside the existing event keys.
 
