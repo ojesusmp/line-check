@@ -43,6 +43,31 @@ def _make(fx):
 for _i, _fx in enumerate(FIXTURES):
     setattr(FixtureTests, "test_%02d_%s" % (_i, _fx["id"]), _make(_fx))
 
+class EnvTests(unittest.TestCase):
+    def _classify_env(self, command, shell, env):
+        payload = json.dumps({"tool_name": shell.capitalize(),
+                              "tool_input": {"command": command}})
+        full = dict(os.environ); full.update(env)
+        proc = subprocess.run([sys.executable, VALIDATE, "--shell", shell],
+                              input=payload, text=True, capture_output=True, env=full)
+        out = proc.stdout.strip()
+        if not out:
+            return "SILENT"
+        hso = json.loads(out).get("hookSpecificOutput", {})
+        if hso.get("permissionDecision") == "deny":
+            return "BLOCK"
+        return "WARN" if "additionalContext" in hso else "SILENT"
+
+    def test_kill_switch_silences_broken_command(self):
+        self.assertEqual(self._classify_env('ssh x "open', "bash",
+                                            {"LINECHECK_DISABLE": "1"}), "SILENT")
+
+    def test_degraded_never_blocks_when_no_bash(self):
+        # Empty PATH => no bash on the lookup path => degraded => never BLOCK.
+        got = self._classify_env('ssh x "open', "bash", {"PATH": ""})
+        self.assertNotEqual(got, "BLOCK")
+
+
 class SafetyTest(unittest.TestCase):
     def test_validator_never_executes_command(self):
         if not HAS_BASH:
