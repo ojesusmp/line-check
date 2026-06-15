@@ -75,7 +75,7 @@ PreToolUse:PowerShell  ── stdin(JSON) ──►  validate.py --shell powersh
 
 ### 6.2 bash oracle
 
-`subprocess.run(["bash", "-n"], input=command, text=True, capture_output=True, timeout=T)`. `-n` = noexec: bash reads the script from stdin and syntax-checks it **without executing anything (including `$(...)`)**. `returncode != 0` → syntax error; `stderr` carries the human message used as the block reason.
+`subprocess.run(["bash", "-n"], input=command, text=True, capture_output=True, timeout=T)`. `-n` = noexec: bash reads the script from stdin and syntax-checks it **without executing anything (including `$(...)`)**. `returncode != 0` → syntax error; `stderr` carries the human message used as the block reason. **Special case (verified empirically 2026-06-14):** an *unterminated heredoc* returns `rc 0` but prints `warning: here-document … delimited by end-of-file` to stderr — the oracle must treat that stderr warning as a block, because the unterminated heredoc is exactly the `>>`-trap class. A trailing pipe and an unclosed quote *do* set `rc != 0`.
 
 ### 6.3 PowerShell oracle (`validate.ps1`)
 
