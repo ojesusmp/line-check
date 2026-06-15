@@ -1,0 +1,3 @@
+[
+  {"id": "bash_unclosed_quote", "shell": "bash", "command": "ssh x \"a && tar -xzf m.tgz -C", "expect": "BLOCK"}
+]
