@@ -164,11 +164,7 @@ When clean: **silent**. Passing audits never produce output — that's the defau
 
 ## Recursion guard
 
-Hooks fire on Write/Edit/Bash. The skill's own auto-fixes use Write/Edit/Bash, which would re-trigger the hook → infinite loop.
-
-**Rule:** if the hook environment shows `LINE_CHECK_DEPTH=1` (set by the hook on first invocation), the skill **does not auto-fix mechanically** — it surfaces findings to the user instead. This caps recursion at depth 1.
-
-See [SKILL.md § Recursion Guard](./SKILL.md#recursion-guard) for the full mechanism.
+The v1.1 validator never invokes Claude tools (it parses a temp file), so no recursion guard is needed.
 
 ---
 

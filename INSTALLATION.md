@@ -223,8 +223,11 @@ Check [CHANGELOG.md](./CHANGELOG.md) for breaking changes between versions.
 
 ---
 
-## 6. Configuration knobs (none, by design)
+## 6. Configuration knobs
 
-`line-check` v1.0 has zero config. No environment variables to set, no flags to flip. By design — per Karpathy guideline #2 (Simplicity First). If you want different behavior, fork it.
+`line-check` v1.1 has a single knob: the **`LINECHECK_DISABLE`** kill switch.
 
-Future versions may add opt-in knobs (validator-script enable, telemetry log path); none in v1.
+- Set `LINECHECK_DISABLE=1` to bypass the `validate.py` pre-flight gate entirely — no parsing, no block, no warn. Useful in CI or tight loops where you accept the risk.
+- Unset (or `LINECHECK_DISABLE=0`) = normal operation: parser-backed BLOCK / WARN / SILENT.
+
+No other config — by design, per Karpathy guideline #2 (Simplicity First). Future versions may add opt-in knobs (telemetry log path); none today.
