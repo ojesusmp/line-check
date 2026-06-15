@@ -68,6 +68,34 @@ class EnvTests(unittest.TestCase):
         self.assertNotEqual(got, "BLOCK")
 
 
+class MalformedInputTests(unittest.TestCase):
+    """Fail-open regression guards: malformed JSON must exit 0 with no output."""
+
+    def _run_raw(self, raw_payload, shell):
+        proc = subprocess.run([sys.executable, VALIDATE, "--shell", shell],
+                              input=raw_payload, text=True, capture_output=True)
+        return proc
+
+    def test_toplevel_array_is_silent_exit0(self):
+        proc = self._run_raw("[1,2,3]", "bash")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "")
+
+    def test_nondict_tool_input_is_silent_exit0(self):
+        proc = self._run_raw('{"tool_input":[1,2]}', "bash")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "")
+
+    def test_ps_switch_force_is_silent_exit0(self):
+        if not HAS_PS:
+            self.skipTest("no powershell parser")
+        proc = self._run_raw('{"tool_input":{"command":"Get-ChildItem -Force"}}',
+                             "powershell")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "",
+                         "PowerShell switch -Force spuriously warned")
+
+
 class SafetyTest(unittest.TestCase):
     def test_validator_never_executes_command(self):
         if not HAS_BASH:

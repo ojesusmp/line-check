@@ -21,6 +21,8 @@ FLAG_ARG_MAP = {
     "kubectl": {"-n", "-f"}, "npm": {"-w"},
 }
 TRAILING_CONT = ("&&", "||", "|", "\\", ",", "`")
+PS_SWITCHES = {"-recurse", "-force", "-verbose", "-confirm", "-whatif",
+               "-debug", "-quiet", "-all", "-passthru", "-help", "-noprofile"}
 
 
 def read_command():
@@ -28,7 +30,12 @@ def read_command():
         data = json.load(sys.stdin)
     except Exception:
         return None
-    cmd = (data.get("tool_input") or {}).get("command")
+    if not isinstance(data, dict):
+        return None
+    ti = data.get("tool_input")
+    if not isinstance(ti, dict):
+        return None
+    cmd = ti.get("command")
     return cmd if isinstance(cmd, str) else None
 
 
@@ -64,7 +71,11 @@ def powershell_syntax_error(command):
         except Exception:
             return False
     finally:
-        os.unlink(path)
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    # exit 2 from validate.ps1 == parse error -> block
     if proc.returncode == 2:
         return (proc.stdout or proc.stderr or "PowerShell: parse error").strip().splitlines()[-1]
     return None
@@ -90,6 +101,8 @@ def heuristic_warning(command, shell):
         toks = command.split()
         if toks:
             last = toks[-1]
+            if last.lower() in PS_SWITCHES:
+                return None
             if len(last) > 1 and last[0] == "-" and last[1:].replace("-", "").isalpha():
                 return "`%s` parameter has no value (dangling)" % last
     return None
@@ -133,4 +146,7 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception:
+        sys.exit(0)  # fail-open is the contract
