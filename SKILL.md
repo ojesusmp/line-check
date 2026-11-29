@@ -138,14 +138,6 @@ After a write/edit completes, OR before a Bash call goes out:
 6. **Surface for confirmation** if judgment-level (scope creep that might have been intended, factual claim you cannot verify, contradiction with possibly-misread context).
 7. **Do not claim completion** until audit is clean OR every finding resolved/surfaced.
 
-## Recursion Guard
-
-The skill is invoked by hooks on Write/Edit/Bash. The skill's own auto-fixes use Write/Edit/Bash, which would re-trigger the hook → infinite loop.
-
-**Rule:** if hook environment shows `LINE_CHECK_DEPTH=1` (set by the hook on first invocation), the skill DOES NOT auto-fix mechanically. It surfaces findings to the user instead. This caps recursion at depth 1.
-
-For the simpler implementation: skill explicitly tracks "I just fixed something with Edit" → next PostToolUse trigger is acknowledged but no further auto-fix happens, only verification of the fix.
-
 ## Output Format
 
 When findings exist, report as:
@@ -180,32 +172,30 @@ Lines where one language is embedded inside another are doubly-prone:
 
 Run BOTH the host-language Syntax Check AND the inner-language Syntax Check + Shell-Mode Check. Most one-line bugs in this category are unbalanced quotes between the two layers.
 
+## Validator mechanism (v1.1)
+
+`validate.py` is the parser-backed pre-flight gate. Flow: stdin JSON → extract `tool_input.command` → run real shell parser in NO-EXEC mode → emit deny / warn / silent decision.
+
+- **Bash oracle:** `bash -n` via subprocess stdin — parses without executing anything, including `$(...)`. Unterminated heredocs (rc 0 but `delimited by end-of-file` on stderr) are also caught.
+- **PowerShell oracle:** `validate.ps1` reads the command from a temp file and calls `[System.Management.Automation.Language.Parser]::ParseInput` — parse-only, never executes. Exit 2 on error.
+- **Heuristics (WARN tier):** dangling flag-args (`tar -C` with no dir, `find -name` with no pattern, etc.) and trailing continuation operators. Run only when parser is clean or unavailable. Never block.
+- **Fail-open:** any validator crash, timeout, or missing parser results in the tool call proceeding (degraded warn-only). The gate never wedges the session.
+- **Kill switch:** set `LINECHECK_DISABLE=1` to bypass entirely (useful in CI or tight loops).
+
+The validator never invokes Claude tools (it parses a temp file), so no recursion guard is needed.
+
 ## Hook Setup (companion)
 
-Two hook entries make Line-Check auto-fire. Settings.json edits are blocked from agent self-mod — paste these into `~/.claude/settings.json` `"hooks"` block manually:
+Two hook entries make Line-Check auto-fire for shell pre-flight. Settings.json edits are blocked from agent self-mod — paste these into `~/.claude/settings.json` `"hooks"` block manually. See [INSTALLATION.md](./INSTALLATION.md) for the full block including the unchanged `PostToolUse: Write|Edit|MultiEdit` reminder entry.
 
 ```json
-"PostToolUse": [
-  {
-    "matcher": "Write|Edit|MultiEdit",
-    "hooks": [
-      {
-        "type": "command",
-        "command": "python -c \"import json; print(json.dumps({'hookSpecificOutput':{'hookEventName':'PostToolUse','additionalContext':'[LINE-CHECK ACTIVE] File write/edit completed. Run line-check skill: re-read the diff and audit each changed line through the 5 checks (Contradiction, Syntax, Shell-Mode, Fact, Scope). Fix mechanical failures via Edit; surface judgment-level findings before claiming completion. Recursion guard: skip auto-fix if LINE_CHECK_DEPTH set. Format: <file>:<line> -- <check> -- <issue> -- <fix>. Silent on clean audits.'}}))\""
-      }
-    ]
-  }
-],
 "PreToolUse": [
-  {
-    "matcher": "Bash",
-    "hooks": [
-      {
-        "type": "command",
-        "command": "python -c \"import json; print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','additionalContext':'[LINE-CHECK PRE-FLIGHT] Before sending this Bash command, run the 6-item Pilot Checklist from the line-check skill (quotes paired, brackets paired, heredocs closed, no accidental trailing continuation, flag-args filled, right shell). See ~/.claude/skills/line-check/SKILL.md section: The Pilot Pre-Send Checklist. If any item fails, fix the command BEFORE sending. Silent on clean.'}}))\""
-      }
-    ]
-  }
+  { "matcher": "Bash",
+    "hooks": [{ "type": "command",
+      "command": "python \"$HOME/.claude/skills/line-check/validate.py\" --shell bash" }] },
+  { "matcher": "PowerShell",
+    "hooks": [{ "type": "command",
+      "command": "python \"$HOME/.claude/skills/line-check/validate.py\" --shell powershell" }] }
 ]
 ```
 
@@ -223,7 +213,7 @@ Two hook entries make Line-Check auto-fire. Settings.json edits are blocked from
 - Not a test replacement — does not prove behavior, only internal consistency. Run tests.
 - Not a security audit — flags obvious leaks but does not replace a real security review.
 - Not a typing system — catches obvious type contradictions, not deep flow analysis.
-- Not a sandbox — does not pre-execute commands. Companion `validate.sh` (deferred v2) would add `bash -n` / `python -m py_compile` / `pwsh [scriptblock]::Create` real-parser checks.
+- Not a sandbox — does not pre-execute commands. The v1.1 `validate.py` adds `bash -n` / PowerShell `[Parser]::ParseInput` real-parser checks for shell commands; other languages remain heuristic-only.
 
 It is a **fast self-review pass** that catches cheap, embarrassing, hallucination-class mistakes (and the continuation-prompt trap) before they reach the user.
 

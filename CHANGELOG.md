@@ -56,15 +56,34 @@ Initial public release.
 
 ---
 
+## [1.1.0] - 2026-06-14
+
+### Added
+
+- **`validate.py`** — stdlib-only parser-backed shell pre-flight validator. Reads the tool-call JSON on stdin, runs the real shell parser in NO-EXEC mode, and emits a three-state decision: BLOCK (deny) / WARN (advisory) / SILENT (clean, zero tokens).
+- **`validate.ps1`** — PowerShell AST oracle. Uses `[System.Management.Automation.Language.Parser]::ParseInput` (parse-only, never executes). Invoked via subprocess from `validate.py`.
+- **PowerShell tool coverage** — `PreToolUse: PowerShell` hook entry added alongside `PreToolUse: Bash`.
+- **Unterminated-heredoc detection** — `bash -n` returns rc 0 for indented/unclosed heredocs but prints `delimited by end-of-file` to stderr; the oracle catches this via stderr inspection.
+- **WARN heuristics** — dangling flag-args (`tar -C`, `find -name`, `ssh -i`, etc.) and trailing continuation operators now emit advisory warnings without blocking.
+- **Fail-open degraded mode** — any validator crash, timeout, or missing parser allows the tool call through; the gate never wedges the session.
+- **`LINECHECK_DISABLE=1` kill switch** — bypass the validator entirely (useful in CI or tight loops).
+- **`tests/fixtures.json`** — 12-fixture decision table covering all spec cases.
+- **`tests/test_validate.py`** — stdlib `unittest` runner: fixture tests, safety test (sentinel never created), kill-switch test, degraded-mode test.
+
+### Changed
+
+- **`INSTALLATION.md`** — `PreToolUse` hook block updated from v1.0 static reminder to v1.1 parser-backed `validate.py` invocations for both Bash and PowerShell tools.
+- **`SKILL.md`** — added "Validator mechanism (v1.1)" section; updated hook reference to `validate.py`; removed dead `## Recursion Guard` section (the validator spawns OS subprocesses, not Claude tools, so no recursion is possible).
+
+### Removed
+
+- **`LINE_CHECK_DEPTH` recursion guard** — deleted from SKILL.md. It protected a never-implemented Edit-based auto-fix path and was never wired. The v1.1 validator never invokes Claude tools, so the guard is unnecessary and its presence was a doc/impl contradiction.
+
+### Performance
+
+- Clean commands now cost **zero tokens** (silent, no injection). v1.0's static reminder fired on every Bash call regardless of command validity.
+
 ## [Unreleased]
-
-### Planned for v1.1.0
-
-- Companion `validate.sh` / `validate.py` — stdlib-only validator script.
-- Real-parser backing where available: `bash -n`, `python -m py_compile`, `pwsh -Command "[scriptblock]::Create(...)"`, `tsc --noEmit` (warm), `cargo check` (slow, opt-in).
-- Regex fallback per shell when native parser unavailable.
-- Latency cap: 100ms / per file; skip if exceeded.
-- Cross-platform graceful skip (parser absent → fall back).
 
 ### Planned for v1.2.0
 

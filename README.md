@@ -164,11 +164,7 @@ When clean: **silent**. Passing audits never produce output — that's the defau
 
 ## Recursion guard
 
-Hooks fire on Write/Edit/Bash. The skill's own auto-fixes use Write/Edit/Bash, which would re-trigger the hook → infinite loop.
-
-**Rule:** if the hook environment shows `LINE_CHECK_DEPTH=1` (set by the hook on first invocation), the skill **does not auto-fix mechanically** — it surfaces findings to the user instead. This caps recursion at depth 1.
-
-See [SKILL.md § Recursion Guard](./SKILL.md#recursion-guard) for the full mechanism.
+The v1.1 validator never invokes Claude tools (it parses a temp file), so no recursion guard is needed.
 
 ---
 
@@ -176,12 +172,10 @@ See [SKILL.md § Recursion Guard](./SKILL.md#recursion-guard) for the full mecha
 
 | Version | Status | What |
 |---------|--------|------|
-| **v1.0.0** | ✅ Released | 5 checks, 6-item Pilot Checklist, per-shell signatures, recursion guard, vivid SSH/tar example |
-| v1.1.0 | Planned | Companion `validate.sh` / `validate.py` — stdlib-only, calls `bash -n`, `python -m py_compile`, `pwsh -Command "[scriptblock]::Create(...)"`, `tsc --noEmit` (warm), regex fallback |
+| **v1.0.0** | ✅ Released | 5 checks, 6-item Pilot Checklist, per-shell signatures, vivid SSH/tar example |
+| **v1.1.0** | ✅ Released | Parser-backed `validate.py` + `validate.ps1`; `bash -n` / PowerShell AST block oracle; WARN heuristics; PowerShell tool coverage; fail-open degraded mode; `LINECHECK_DISABLE` kill switch. Clean commands cost **zero tokens** (silent). |
 | v1.2.0 | Planned | MCP tool `linecheck.validate(text, lang)` — model calls explicitly, returns structured findings |
 | v1.3.0 | Idea | Telemetry log + auto-promotion of most-common failure patterns to the cheat sheet (opt-in) |
-
-**v1.0 ships with no companion validator** — by design. Build v1.1 only if v1's reminder-style check leaks. Per Karpathy guideline #2 (Simplicity First).
 
 ---
 
